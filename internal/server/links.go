@@ -19,6 +19,7 @@ import (
 var linkOffers = []core.Offer{
 	{Scope: "flows:read", Name: "See your flows", Description: "Read your flows and their run history (what ran, when, and whether it worked) — for your journal, dashboards and Pocket AI. Never the secret webhook addresses."},
 	{Scope: "flows:run", Name: "Run your flows", Description: "Start one of your flows that is set to run by hand, with some input. It cannot change or create flows."},
+	records.Offer(),
 }
 
 // portable is what Pocket Move may copy out and bring in for a person
@@ -51,7 +52,7 @@ var errLinkScope = errors.New("outside the link's scope")
 
 // linkAllows reports whether a link token with these scopes may make this request.
 func linkAllows(scopes []string, r *http.Request) bool {
-	if portable.LinkAllows(scopes, r) {
+	if portable.LinkAllows(scopes, r) || records.LinkAllows(scopes, r) {
 		return true
 	}
 	for _, lr := range linkRoutes {
