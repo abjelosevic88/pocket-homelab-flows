@@ -181,6 +181,8 @@ var Apps = []App{
 		{"booking.booked", "Someone booked a time"}, {"booking.confirmed", "You confirmed a booking that waited"}, {"booking.declined", "You said no to a booking that waited"},
 		{"booking.cancelled", "A booking was cancelled"}, {"booking.moved", "A booking moved to another time"},
 		{"booking.done", "A booking happened"}, {"booking.no_show", "Someone did not come to a booking"}}},
+	{"insights", "Pocket Insights", "chart", []Topic{
+		{"insights.day_type", "Insights named the type of your day before (each morning, once you approved it there)"}}},
 	{"ai", "Pocket AI", "sparkles", []Topic{{"ai.turn_finished", "Pocket AI finished a reply"}, {"ai.needs_input", "Pocket AI needs your answer"}, {"ai.schedule_attention", "A scheduled AI run needs attention"}}},
 }
 
@@ -196,6 +198,12 @@ var topicFields = map[string][]string{
 	"crm.deal_won":     dealFields,
 	"crm.deal_lost":    dealFields,
 	"crm.steps_due":    {"date", "due", "overdue", "quiet", "text", "user_email"},
+
+	// Pocket Insights: the type of the person's day before (sent each
+	// morning): travel, meeting_heavy, work_day, outdoors, social, rest or
+	// mixed; label is its name, reasons say why; apps are the apps it was
+	// worked out from (Tier A only, the ones the person approved).
+	"insights.day_type": {"date", "type", "label", "reasons", "apps", "url", "user_email"},
 
 	// Pocket League: starts_at is the game's wall-clock time (2026-11-10T20:00),
 	// url opens the game
