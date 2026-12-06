@@ -283,7 +283,7 @@ func convertN8N(w n8nWorkflow) (*store.Flow, []string) {
 	}
 	for _, name := range order {
 		n, ok := byName[name]
-		if !ok || n.Disabled {
+		if !ok {
 			continue
 		}
 		if _, _, _, isTrigger := n8nTrigger(n); isTrigger {
@@ -293,10 +293,14 @@ func convertN8N(w n8nWorkflow) (*store.Flow, []string) {
 			continue
 		}
 		st, ok := n8nStep(n, fmt.Sprintf("s%d", len(f.Steps)+1))
+		if !ok && n.Disabled {
+			continue // it was off in n8n anyway
+		}
 		if !ok {
 			skipped = append(skipped, "“"+n.Name+"” ("+strings.TrimPrefix(n.Type, "n8n-nodes-base.")+")")
 			continue
 		}
+		st.Off = n.Disabled // off in n8n = switched off here, still there to switch on
 		if len(f.Steps) < maxSteps {
 			f.Steps = append(f.Steps, st)
 		}

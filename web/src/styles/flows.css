@@ -217,6 +217,9 @@ a.flow-main:hover .flow-name { color: var(--accent-ink); }
 .ed-num { width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; background: var(--surface-2); color: var(--muted); flex-shrink: 0; }
 .ed-connector { width: 2px; height: 16px; background: var(--border); margin: -8px 0 -8px 27px; }
 .ed-step.collapsed .ed-block-body { display: none; }
+.ed-onoff { display: inline-flex; align-items: center; margin-right: 4px; }
+.ed-step.is-off .ed-num, .ed-step.is-off .ed-step-title, .ed-step.is-off .ed-block-body { opacity: .5; }
+.ed-off-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--muted); vertical-align: 1px; }
 .ed-step-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; }
 .ed-step-title b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-step-title span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

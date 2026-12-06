@@ -28,7 +28,7 @@ export interface Trigger {
   topic?: string; conditions?: Condition[]; match?: '' | 'any'
   repeat?: 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'once'; every?: number; time?: string; days?: string; day_of_month?: number; at?: string
 }
-export interface Step { id: string; kind: string; name?: string; config: Record<string, string>; only_if?: Condition[]; match?: '' | 'any'; on_error?: '' | 'continue' }
+export interface Step { id: string; kind: string; name?: string; config: Record<string, string>; only_if?: Condition[]; match?: '' | 'any'; on_error?: '' | 'continue'; /** switched off: runs pass over it */ off?: boolean }
 export interface Flow {
   id: number; name: string; description: string; enabled: boolean; trigger_kind: TriggerKind; trigger: Trigger; steps: Step[]
   next_run_at: string; last_run_at: string; last_status: string; run_count: number; fail_count: number

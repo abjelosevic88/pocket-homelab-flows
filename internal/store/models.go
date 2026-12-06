@@ -63,6 +63,7 @@ type Step struct {
 	OnlyIf  []Condition       `json:"only_if,omitempty"`
 	Match   string            `json:"match,omitempty"`    // all | any for OnlyIf
 	OnError string            `json:"on_error,omitempty"` // stop (default) | continue
+	Off     bool              `json:"off,omitempty"`      // switched off: runs pass over it (kept, not deleted)
 }
 
 // Flow is "when this happens, do these things".

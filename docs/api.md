@@ -23,7 +23,7 @@ JSON over HTTP under `/api/v1`. Authenticate with the session cookie, a personal
 
 **Triggers.** `event` — `topic` (`app.event`, `app.*`, or several, comma-separated) plus optional `conditions` (`match: "any"` for or). `schedule` — `repeat` `minutes` (`every` 5–720), `hourly` (`every` 1–24, `time` `00:MM`), `daily` (`time`), `weekly` (`days` ISO weekdays `"12345"`, `time`), `monthly` (`day_of_month`, `time`), `once` (`at` `YYYY-MM-DDTHH:MM`), in the server's time zone. `webhook` — optional `conditions`. `manual`.
 
-**Steps.** `notify`, `http`, `ai`, `wait`, `filter` (stops the run quietly unless `only_if` holds) and, in sibling apps, `tasks.add`, `notes.capture`, `notes.create`, `calendar.add`, `money.add`, `habits.mark`, `inventory.adjust`, `projects.issue`. Every step may have `only_if` conditions (skipped when they do not hold) and `on_error: "continue"`. `GET /catalog` lists every kind with its fields, the apps with their events, and the comparisons.
+**Steps.** `notify`, `http`, `ai`, `wait`, `filter` (stops the run quietly unless `only_if` holds) and, in sibling apps, `tasks.add`, `notes.capture`, `notes.create`, `calendar.add`, `money.add`, `habits.mark`, `inventory.adjust`, `projects.issue`. Every step may have `only_if` conditions (skipped when they do not hold), `on_error: "continue"` and `off: true` (switched off: the step stays in the flow but runs pass over it, logged as skipped). `GET /catalog` lists every kind with its fields, the apps with their events, and the comparisons.
 
 **Conditions** (`op`): `equals`, `not_equals`, `contains`, `not_contains`, `starts_with`, `ends_with`, `gt`, `gte`, `lt`, `lte`, `exists`, `missing`, `matches` (a regular expression). Numbers compare as numbers (`"12,50"` too).
 

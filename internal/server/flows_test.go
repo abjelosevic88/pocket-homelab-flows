@@ -782,6 +782,33 @@ func TestEngine(t *testing.T) {
 	}
 }
 
+// A switched-off step stays in the flow but runs pass over it, even a filter.
+func TestStepSwitchedOff(t *testing.T) {
+	a := newApp(t, nil)
+	sk, url := newSink(t)
+	f := a.ok(a.alice, "POST", "/api/v1/flows", map[string]any{"name": "Testing", "trigger_kind": "manual", "steps": []map[string]any{
+		{"kind": "http", "off": true, "config": map[string]string{"method": "POST", "url": url, "body": "off"}},
+		{"kind": "filter", "off": true, "only_if": []map[string]string{{"field": "who", "op": "equals", "value": "nobody"}}},
+		{"kind": "http", "config": map[string]string{"method": "POST", "url": url, "body": "on"}},
+	}})
+	steps := f["steps"].([]any)
+	if steps[0].(map[string]any)["off"] != true || steps[2].(map[string]any)["off"] != nil {
+		t.Fatalf("steps %v", steps)
+	}
+	run := a.expect(202, a.alice, "POST", fmt.Sprintf("/api/v1/flows/%d/run", int64(numOf(f, "id"))), map[string]any{"input": map[string]any{"who": "world"}})
+	r := a.waitRun(a.alice, int64(numOf(run, "id")))
+	if r["status"] != "ok" {
+		t.Fatalf("status %v (%v)", r["status"], r["log"])
+	}
+	if got := sk.got(); len(got) != 1 || got[0] != "on" {
+		t.Fatalf("calls %q", got)
+	}
+	log := r["log"].([]any)
+	if len(log) != 3 || log[0].(map[string]any)["status"] != "skipped" || log[1].(map[string]any)["status"] != "skipped" || log[2].(map[string]any)["status"] != "ok" {
+		t.Fatalf("log %v", log)
+	}
+}
+
 // A webhook flow starts from its secret address, with the body as input.
 func TestWebhook(t *testing.T) {
 	a := newApp(t, nil)
@@ -899,7 +926,8 @@ func TestImportN8N(t *testing.T) {
 		{"name": "Schedule", "type": "n8n-nodes-base.scheduleTrigger", "parameters": map[string]any{"rule": map[string]any{"interval": []map[string]any{{"field": "days", "triggerAtHour": 2, "triggerAtMinute": 30}}}}},
 		{"name": "Ping", "type": "n8n-nodes-base.httpRequest", "parameters": map[string]any{"method": "POST", "url": "https://example.com/{{x}}", "jsonBody": `={"t": "{{ $json.title }}"}`}},
 		{"name": "Code", "type": "n8n-nodes-base.code", "parameters": map[string]any{}},
-	}, "connections": map[string]any{"Schedule": map[string]any{"main": [][]map[string]any{{{"node": "Ping"}}}}, "Ping": map[string]any{"main": [][]map[string]any{{{"node": "Code"}}}}}}
+		{"name": "Ping off", "type": "n8n-nodes-base.httpRequest", "disabled": true, "parameters": map[string]any{"url": "https://example.com/off"}},
+	}, "connections": map[string]any{"Schedule": map[string]any{"main": [][]map[string]any{{{"node": "Ping"}}}}, "Ping": map[string]any{"main": [][]map[string]any{{{"node": "Code"}}}}, "Code": map[string]any{"main": [][]map[string]any{{{"node": "Ping off"}}}}}}
 	out := a.ok(a.alice, "POST", "/api/v1/import/n8n", wf)
 	res := out["results"].([]any)[0].(map[string]any)
 	if res["status"] != "created" {
@@ -908,8 +936,11 @@ func TestImportN8N(t *testing.T) {
 	f := a.ok(a.alice, "GET", fmt.Sprintf("/api/v1/flows/%d", int64(numOf(res, "flow_id"))), nil)
 	tr := f["trigger"].(map[string]any)
 	steps := f["steps"].([]any)
-	if f["trigger_kind"] != "schedule" || tr["repeat"] != "daily" || tr["time"] != "02:30" || len(steps) != 1 || f["enabled"] != false {
+	if f["trigger_kind"] != "schedule" || tr["repeat"] != "daily" || tr["time"] != "02:30" || len(steps) != 2 || f["enabled"] != false {
 		t.Fatalf("flow %v", f)
+	}
+	if steps[0].(map[string]any)["off"] != nil || steps[1].(map[string]any)["off"] != true {
+		t.Fatalf("a node off in n8n should come in switched off: %v", steps)
 	}
 	if body := steps[0].(map[string]any)["config"].(map[string]any)["body"]; body != `{"t": "{{ title }}"}` {
 		t.Fatalf("body %q", body)

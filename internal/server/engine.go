@@ -161,6 +161,12 @@ func (s *Server) execute(ctx context.Context, r *store.Run) {
 			entry.Status, entry.Message, entry.MS = status, msg, time.Since(started).Milliseconds()
 			r.Log = append(r.Log, entry)
 		}
+		if step.Off {
+			done("skipped", "Switched off")
+			r.Step, r.Attempt = i+1, 0
+			_ = s.store.SaveRunProgress(ctx, r)
+			continue
+		}
 		if step.Kind == "filter" {
 			if !flow.CheckAll(step.OnlyIf, step.Match, v) {
 				done("stopped", "Conditions not met: "+describeAll(step.OnlyIf, step.Match))

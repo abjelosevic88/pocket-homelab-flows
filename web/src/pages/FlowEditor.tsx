@@ -334,14 +334,17 @@ function StepCard({ step, index, count, catalog, fields, coreOn, open, onToggle,
   const setCfg = (key: string, v: string) => onChange({ ...step, config: { ...step.config, [key]: v } })
   const [cond, setCond] = useState((step.only_if || []).length > 0)
   return (
-    <section className={`ed-block ed-step ${open ? '' : 'collapsed'}`}>
+    <section className={`ed-block ed-step ${open ? '' : 'collapsed'} ${step.off ? 'is-off' : ''}`}>
       <div className="ed-block-head">
         <span className="ed-num">{index + 1}</span>
         <button type="button" className="ed-step-title" onClick={onToggle} aria-expanded={open}>
-          <b>{step.name || k?.name || step.kind}</b>
-          <span>{k?.app ? `${app?.name || k.app} · ` : ''}{stepSummary(catalog, step)}</span>
+          <b>{step.name || k?.name || step.kind}{step.off && <span className="ed-off-tag">Off</span>}</b>
+          <span>{step.off ? 'Switched off: runs pass over this step · ' : ''}{k?.app ? `${app?.name || k.app} · ` : ''}{stepSummary(catalog, step)}</span>
         </button>
         <div className="ed-tools">
+          <span className="ed-onoff" title={step.off ? 'Off: runs pass over this step. Switch on to use it again' : 'On: switch off to skip this step without deleting it'}>
+            <Switch size="sm" checked={!step.off} onChange={v => onChange({ ...step, off: !v })} label={step.off ? 'Switch the step on' : 'Switch the step off'} />
+          </span>
           <button type="button" className="btn ghost icon-only sm" aria-label="Move up" disabled={index === 0} onClick={() => onMove(-1)}><Icon name="chevron-up" size={15} /></button>
           <button type="button" className="btn ghost icon-only sm" aria-label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}><Icon name="chevron-down" size={15} /></button>
           <button type="button" className="btn ghost icon-only sm" aria-label="Remove the step" onClick={onRemove}><Icon name="trash" size={15} /></button>
