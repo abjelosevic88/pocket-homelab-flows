@@ -62,6 +62,10 @@ type Picker struct {
 	Nested string
 }
 
+// AIModelsPicker lists Pocket AI's models (all engines) for a step; Flows
+// answers it itself instead of reading a sibling app's list.
+const AIModelsPicker = "ai.models"
+
 // Pickers by name.
 var Pickers = map[string]Picker{
 	"tasks.lists":        {"tasks", "tasks:read", "/api/v1/lists", "id", ""},
@@ -347,8 +351,10 @@ var Steps = []StepKind{
 		Fields: []Field{
 			{Key: "prompt", Label: "What to ask", Type: "textarea", Placeholder: "Summarise this in one friendly sentence: {{title}}", Required: true},
 			{Key: "json", Label: "Answer as JSON", Type: "bool", Help: "Ask for a JSON object; its keys become fields of the answer.", NoTemplate: true},
+			{Key: "model", Label: "Model", Type: "picker", Picker: AIModelsPicker, NoTemplate: true,
+				Help: "Any model Pocket AI offers (Claude, Codex, Gemini, OpenCode, …) for this step only. Default: your Pocket AI model in Settings → AI. With your own OpenAI key, your OpenAI model is used."},
 		},
-		Output: []string{"text", "json"}},
+		Output: []string{"text", "json", "model"}},
 	{Kind: "wait", Name: "Wait", Icon: "clock",
 		Description: "Pause before the next step: minutes, hours or days. The run continues after a restart.",
 		Fields: []Field{

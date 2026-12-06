@@ -188,12 +188,20 @@ func (s *Server) stepAI(ctx context.Context, uid int64, cfg map[string]string, s
 	if jsonMode {
 		prompt += "\n\nAnswer with one JSON object only."
 	}
-	text, err := cl.Complete(ctx, flowAIVoice, prompt, jsonMode)
+	// a model for this step only, through Pocket AI; with an own OpenAI key
+	// the step keeps that model (the editor says so)
+	if m := strings.TrimSpace(cfg["model"]); m != "" && used == "pocket" {
+		if !validPocketModel(m) {
+			return nil, "", permanent("unknown model %q", m)
+		}
+		cl.Pocket = cl.Pocket.WithModel(m)
+	}
+	text, model, err := cl.CompleteModel(ctx, flowAIVoice, prompt, jsonMode)
 	if err != nil {
 		return nil, "", &stepErr{msg: err.Error(), retry: true}
 	}
 	text = strings.TrimSpace(text)
-	out := map[string]any{"text": text, "provider": used}
+	out := map[string]any{"text": text, "provider": used, "model": model}
 	if jsonMode {
 		var obj map[string]any
 		clean := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(text, "```json"), "```"), "```")
@@ -206,7 +214,11 @@ func (s *Server) stepAI(ctx context.Context, uid int64, cfg map[string]string, s
 			}
 		}
 	}
-	return out, flow.Preview(text, 120), nil
+	line := flow.Preview(text, 120)
+	if model != "" {
+		line = "(" + model + ") " + line
+	}
+	return out, line, nil
 }
 
 // ---- steps in sibling apps ----

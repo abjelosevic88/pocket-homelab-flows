@@ -641,6 +641,10 @@ func (s *Server) handlePicker(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := userFrom(ctx)
 	st, _ := s.store.GetSettings(ctx, u.ID)
+	if r.URL.Query().Get("name") == catalog.AIModelsPicker {
+		s.aiModelsPicker(w, r, u, st)
+		return
+	}
 	c, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	opts, err := s.pickerOptions(c, u, st, r.URL.Query().Get("name"))

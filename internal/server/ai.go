@@ -124,3 +124,62 @@ Use only the kinds and topics listed. Keep it to the fewest steps that do what w
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "flow": s.view(f, false)})
 }
+
+// aiModelsPicker answers the Ask AI step's Model list: every model Pocket AI
+// offers, grouped by engine, after "Default" (the person's Pocket AI model in
+// Settings → AI). Per-step models need Pocket AI: with an own OpenAI key it
+// says the step uses that model instead.
+func (s *Server) aiModelsPicker(w http.ResponseWriter, r *http.Request, u *store.User, st store.Settings) {
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+	defer cancel()
+	fail := func(msg string) {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": msg, "options": []catalog.Option{}})
+	}
+	c, used, why := s.aiFor(ctx, u.ID, st)
+	if c == nil {
+		fail(firstNonEmpty(why, "No AI connected (Settings → AI)"))
+		return
+	}
+	if used != "pocket" {
+		fail("Uses your OpenAI model (" + c.Model + "); a model per step needs Pocket AI (Settings → AI)")
+		return
+	}
+	list, err := c.Pocket.Models(ctx)
+	if err != nil {
+		fail("Could not load the models from Pocket AI: " + err.Error())
+		return
+	}
+	def := list.DefaultName
+	if st.AIPocketModel != "" { // Flows' own choice wins over Pocket AI's default
+		def = st.AIPocketModel
+		for _, m := range list.Models {
+			if m.ID == st.AIPocketModel {
+				def = m.Name
+			}
+		}
+	}
+	type option struct {
+		Value string `json:"value"`
+		Label string `json:"label"`
+		Group string `json:"group"`
+		Hint  string `json:"hint,omitempty"`
+	}
+	opts := []option{}
+	for _, m := range list.Models {
+		opts = append(opts, option{Value: m.ID, Label: m.Name, Group: modelGroup(m.ID, m.Name), Hint: m.Description})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "options": opts, "default_label": "Default · " + def})
+}
+
+// modelGroup is a Pocket AI model's engine, for headings: "codex/gpt-5.5"
+// named "Codex · GPT-5.5" is under Codex; a plain id is a Claude model.
+func modelGroup(id, name string) string {
+	if !strings.Contains(id, "/") {
+		return "Claude"
+	}
+	if g, _, ok := strings.Cut(name, " · "); ok {
+		return g
+	}
+	engine, _, _ := strings.Cut(id, "/")
+	return engine
+}

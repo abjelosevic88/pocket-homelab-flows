@@ -59,7 +59,7 @@ or `docker compose up -d` with [docker-compose.yml](docker-compose.yml). Open it
 
 ## With Pocket Core
 
-Set `CORE_URL` and `CORE_REGISTRATION_KEY` and Flows joins the box: people sign in with Pocket Core, Flows hears each person's events from their Pocket apps (an `events:read` link per app — only events that belong to that person) and acts in their apps as them through app links, with nothing to paste. “Ask AI” uses Pocket AI. Other Pocket apps can read your flows and runs (`flows:read`) or start a flow that runs by hand (`flows:run`). Events on the bus: `flows.run_finished`, `flows.run_failed`, `flows.flow_created`. Without Core, flows run on schedules, webhooks and by hand, and every app connection can be made directly with a URL and a token; the Core-only choices stay visible, greyed out.
+Set `CORE_URL` and `CORE_REGISTRATION_KEY` and Flows joins the box: people sign in with Pocket Core, Flows hears each person's events from their Pocket apps (an `events:read` link per app — only events that belong to that person) and acts in their apps as them through app links, with nothing to paste. “Ask AI” uses Pocket AI: any model it offers (Claude, Codex, Gemini, OpenCode, …), set for all of Flows in Settings → AI or per step in the step’s Model list; the step outputs `{{steps.<step>.model}}` and the run log names the model. Other Pocket apps can read your flows and runs (`flows:read`) or start a flow that runs by hand (`flows:run`). Events on the bus: `flows.run_finished`, `flows.run_failed`, `flows.flow_created`. Without Core, flows run on schedules, webhooks and by hand, and every app connection can be made directly with a URL and a token; the Core-only choices stay visible, greyed out.
 
 ## Develop
 

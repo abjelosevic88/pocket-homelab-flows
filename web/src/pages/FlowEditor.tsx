@@ -440,7 +440,7 @@ function Placeholders({ fields, onPick }: { fields: Fields; onPick: (ph: string)
 }
 
 function PickerSelect({ name, value, onChange, label, required }: { name: string; value: string; onChange: (v: string) => void; label: string; required?: boolean }) {
-  const { data, reload } = useAsync(() => api.get<{ ok: boolean; error?: string; options: Option[] }>(`${V1}/pickers?name=${encodeURIComponent(name)}`), [name])
+  const { data, reload } = useAsync(() => api.get<{ ok: boolean; error?: string; options: Option[]; default_label?: string }>(`${V1}/pickers?name=${encodeURIComponent(name)}`), [name])
   if (!data) return <Select ariaLabel={label} value="" onChange={() => {}} options={[]} placeholder="Loading…" disabled />
   if (!data.ok) return (
     <div className="stack" style={{ gap: 6 }}>
@@ -448,7 +448,7 @@ function PickerSelect({ name, value, onChange, label, required }: { name: string
       <div className="row" style={{ gap: 8 }}><input value={value} onChange={e => onChange(e.target.value)} placeholder="or type the id" style={{ width: 160 }} /><button type="button" className="btn ghost sm" onClick={reload}>Try again</button></div>
     </div>
   )
-  const opts = [...(required ? [] : [{ value: '', label: 'Default' }]), ...data.options]
+  const opts: Option[] = [...(required ? [] : [{ value: '', label: data.default_label || 'Default', group: data.options.some(o => o.group) ? 'Default' : undefined }]), ...data.options]
   if (value && !opts.some(o => o.value === value)) opts.push({ value, label: `#${value} (not found)` })
   return <Select ariaLabel={label} value={value} onChange={onChange} options={opts} placeholder={`Choose ${label.toLowerCase()}…`} />
 }

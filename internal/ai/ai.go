@@ -49,11 +49,23 @@ type message struct {
 // Complete sends a system + user prompt and returns the assistant text.
 // With jsonMode the model is asked for a single JSON object.
 func (c *Client) Complete(ctx context.Context, system, user string, jsonMode bool) (string, error) {
+	text, _, err := c.CompleteModel(ctx, system, user, jsonMode)
+	return text, err
+}
+
+// CompleteModel is Complete that also says which model answered: Pocket AI's
+// own name for it without its "pocket-ai/" prefix ("sonnet",
+// "codex/gpt-5.5"), or the OpenAI-compatible model.
+func (c *Client) CompleteModel(ctx context.Context, system, user string, jsonMode bool) (string, string, error) {
 	if c.Pocket != nil {
 		out, err := c.Pocket.Complete(ctx, system, user, jsonMode)
-		return out.Text, err
+		return out.Text, strings.TrimPrefix(out.Model, "pocket-ai/"), err
 	}
+	text, err := c.completeOpenAI(ctx, system, user, jsonMode)
+	return text, c.Model, err
+}
 
+func (c *Client) completeOpenAI(ctx context.Context, system, user string, jsonMode bool) (string, error) {
 	if !c.Configured() {
 		return "", errors.New("AI is not configured")
 	}

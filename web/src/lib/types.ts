@@ -46,7 +46,7 @@ export interface FlowEvent { id: number; core_id: number; topic: string; source:
 
 // ---- the catalog ----
 
-export interface Option { value: string; label: string }
+export interface Option { value: string; label: string; group?: string; hint?: string }
 export interface FieldDef {
   key: string; label: string; type: 'text' | 'textarea' | 'number' | 'select' | 'picker' | 'bool' | 'keyvalue'
   help?: string; placeholder?: string; default?: string; required?: boolean; options?: Option[]; picker?: string; no_template?: boolean
