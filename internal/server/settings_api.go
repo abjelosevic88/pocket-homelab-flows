@@ -106,6 +106,7 @@ type settingsInput struct {
 func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	me := userFrom(r.Context())
 	isAdmin := me.Role == "admin"
+	s.forgetAIKey(me.ID) // the AI choice may change
 	cur, err := s.store.GetSettings(r.Context(), me.ID)
 	if err != nil {
 		s.fail(w, err, "settings")

@@ -10,6 +10,7 @@ import { Confirm, CopyField, CoreHint, Empty, Field, Loading, Menu, type MenuIte
 import { Icon } from '../components/icons'
 import { Select } from '../components/Select'
 import { announceChange, useCatalog, useCrumb } from '../components/Layout'
+import { type AIKey, KEY_NOTE, keyNoteAfterSave, useAIKey } from '../lib/aikey'
 
 type Draft = Pick<Flow, 'name' | 'description' | 'enabled' | 'trigger_kind' | 'trigger' | 'steps'>
 
@@ -56,6 +57,8 @@ export default function FlowEditor() {
   const set = (patch: Partial<Draft>) => { setD(cur => cur ? { ...cur, ...patch } : cur); setDirty(true) }
   const setTrigger = (t: Trigger) => set({ trigger: t })
   const setStep = (i: number, s: Step) => set({ steps: d!.steps.map((x, j) => j === i ? s : x) })
+  // an Ask AI step in a flow that runs by itself needs an Anthropic API key in Pocket AI
+  const aiKey = useAIKey(!!d && d.trigger_kind !== 'manual' && d.steps.some(s => s.kind === 'ai'))
 
   // the fields the trigger offers (from the newest matching event or webhook call)
   const [tfields, setTfields] = useState<{ fields: string[]; always: string[]; sample: Record<string, unknown> | null }>({ fields: [], always: [], sample: null })
@@ -76,7 +79,7 @@ export default function FlowEditor() {
       announceChange()
       if (isNew) navigate(`/flows/${f.id}`, { replace: true })
       if (andRun) await runNow(f.id)
-      else toast(f.enabled ? 'Saved — the flow is on' : 'Saved — switched off for now')
+      else await keyNoteAfterSave(f, toast, f.enabled ? 'Saved — the flow is on' : 'Saved — switched off for now')
     } catch (e) { toast(errMsg(e), 'err') } finally { setBusy(false) }
   }
   const runNow = async (fid = flow?.id, eventID?: number) => {
@@ -160,6 +163,7 @@ export default function FlowEditor() {
         <React.Fragment key={s.id}>
           <div className="ed-connector" />
           <StepCard step={s} index={i} count={d.steps.length} catalog={catalog} fields={{ ...fields, steps: fields.steps.slice(0, i) }} coreOn={coreOn}
+            keyNeeded={s.kind === 'ai' && d.trigger_kind !== 'manual' && aiKey?.needs_key ? aiKey : null}
             open={!!open[s.id]} onToggle={() => setOpen(o => ({ ...o, [s.id]: !o[s.id] }))}
             onChange={x => setStep(i, x)} onMove={by => move(i, by)} onRemove={() => set({ steps: d.steps.filter((_, j) => j !== i) })} />
         </React.Fragment>
@@ -325,8 +329,8 @@ function AddStep({ catalog, coreOn, onAdd, first }: { catalog: Catalog; coreOn: 
   )
 }
 
-function StepCard({ step, index, count, catalog, fields, coreOn, open, onToggle, onChange, onMove, onRemove }: {
-  step: Step; index: number; count: number; catalog: Catalog; fields: Fields; coreOn: boolean; open: boolean
+function StepCard({ step, index, count, catalog, fields, coreOn, keyNeeded, open, onToggle, onChange, onMove, onRemove }: {
+  step: Step; index: number; count: number; catalog: Catalog; fields: Fields; coreOn: boolean; keyNeeded: AIKey | null; open: boolean
   onToggle: () => void; onChange: (s: Step) => void; onMove: (by: number) => void; onRemove: () => void
 }) {
   const k = stepKind(catalog, step.kind)
@@ -353,6 +357,7 @@ function StepCard({ step, index, count, catalog, fields, coreOn, open, onToggle,
       <div className="ed-block-body">
         {!k ? <p className="bad small">Unknown step “{step.kind}”.</p> : <>
           <p className="ed-hint" style={{ margin: 0 }}>{k.description}</p>
+          {keyNeeded && <div className="callout warn"><Icon name="alert" size={15} /><div>{KEY_NOTE}{keyNeeded.setup_url && <> <a href={keyNeeded.setup_url} target="_blank" rel="noopener noreferrer">Set it up →</a></>}</div></div>}
           {app && !app.acting && <div className="callout warn"><Icon name="alert" size={15} /><div>{coreOn ? <>Flows cannot reach {app.name} for you yet{app.detail ? ` (${app.detail})` : ''}. Switch on <b>Pocket Flows → {app.name}</b> in Pocket Core → Links, or connect it directly in <Link to="/settings/apps">Settings → Connected apps</Link>.</> : <>Connect {app.name} in <Link to="/settings/apps">Settings → Connected apps</Link>.<CoreHint /></>}</div></div>}
           {step.kind === 'filter'
             ? <Conditions title="Continue only if…" list={step.only_if || []} match={step.match || ''} fields={allFields(fields)} onChange={(c, m) => onChange({ ...step, only_if: c, match: m })} catalog={catalog} />

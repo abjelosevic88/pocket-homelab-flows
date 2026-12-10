@@ -48,6 +48,9 @@ type Server struct {
 	oidcMu sync.Mutex
 	oidc   *oidcProvider // for the issuer in use; rebuilt when it changes
 
+	aiKeyMu sync.Mutex
+	aiKey   map[int64]aiKeyState // does Pocket AI have the person's API key, for a few minutes
+
 	core     *core.Client
 	coreMu   sync.Mutex
 	coreOK   bool

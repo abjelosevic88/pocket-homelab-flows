@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	core "github.com/abjelosevic88/pocket-homelab-core/sdk"
 	"github.com/abjelosevic88/pocket-homelab-flows/internal/catalog"
 	"github.com/abjelosevic88/pocket-homelab-flows/internal/flow"
 	"github.com/abjelosevic88/pocket-homelab-flows/internal/notify"
@@ -31,7 +32,7 @@ func (s *Server) doStep(ctx context.Context, r *store.Run, f *store.Flow, step s
 	case "http":
 		return s.stepHTTP(ctx, cfg, step, v, u, st)
 	case "ai":
-		return s.stepAI(ctx, r.UserID, cfg, st)
+		return s.stepAI(ctx, r, cfg, st)
 	}
 	k, ok := catalog.StepByKind(step.Kind)
 	if !ok || k.App == "" {
@@ -175,8 +176,13 @@ func (s *Server) stepHTTP(ctx context.Context, cfg map[string]string, step store
 
 const flowAIVoice = `You are a step inside a personal automation. Do exactly what the instruction asks with the data given, briefly and plainly. Never invent facts that are not in the data. No preamble, no sign-off.`
 
-func (s *Server) stepAI(ctx context.Context, uid int64, cfg map[string]string, st store.Settings) (map[string]any, string, error) {
-	cl, used, why := s.aiFor(ctx, uid, st)
+// stepAI asks AI. A run its trigger started by itself (an event, a schedule,
+// a webhook) is the app's own work, so the request is marked background:
+// Pocket AI runs those only on the person's Anthropic API key and otherwise
+// refuses them, which fails the step (no retries) with where to add a key.
+// A run the person started (Run now, Try it) is theirs and goes unmarked.
+func (s *Server) stepAI(ctx context.Context, r *store.Run, cfg map[string]string, st store.Settings) (map[string]any, string, error) {
+	cl, used, why := s.aiFor(ctx, r.UserID, st)
 	if cl == nil {
 		return nil, "", permanent("no AI connected: %s (Settings → AI)", firstNonEmpty(why, "add Pocket AI or an OpenAI key"))
 	}
@@ -196,7 +202,14 @@ func (s *Server) stepAI(ctx context.Context, uid int64, cfg map[string]string, s
 		}
 		cl.Pocket = cl.Pocket.WithModel(m)
 	}
+	if runsByItself(r.TriggerKind) {
+		cl.Pocket = cl.Pocket.Background() // nil stays nil (own OpenAI key)
+	}
 	text, model, err := cl.CompleteModel(ctx, flowAIVoice, prompt, jsonMode)
+	if ke, ok := core.IsAPIKeyRequired(err); ok {
+		s.noteAIKey(r.UserID, aiKeyState{NeedsKey: true, SetupURL: ke.SetupURL})
+		return nil, "", permanent("%s", apiKeyMessage(ke))
+	}
 	if err != nil {
 		return nil, "", &stepErr{msg: err.Error(), retry: true}
 	}

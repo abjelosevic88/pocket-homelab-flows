@@ -88,6 +88,7 @@ func (s *Server) Router() http.Handler {
 
 			// AI
 			r.Get("/ai/status", s.handleAIStatus)
+			r.Get("/ai/key", s.handleAIKey)
 			r.Get("/ai/models", s.handleAIModels)
 			r.Post("/ai/draft", s.handleDraft)
 

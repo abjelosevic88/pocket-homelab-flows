@@ -183,3 +183,81 @@ func modelGroup(id, name string) string {
 	engine, _, _ := strings.Cut(id, "/")
 	return engine
 }
+
+// runsByItself: a run of this trigger kind starts without the person
+// pressing anything (an event, a schedule, a webhook), so its AI requests
+// are the app's own work.
+func runsByItself(triggerKind string) bool { return triggerKind != store.TriggerManual }
+
+// apiKeyMessage is Pocket AI's refusal of a background request, for the run
+// log: its sentence and where to add a key.
+func apiKeyMessage(e *core.APIKeyRequiredError) string {
+	msg := strings.TrimSpace(e.Message)
+	if msg == "" {
+		msg = "This flow runs by itself, so its AI step needs an Anthropic API key in Pocket AI."
+	}
+	if e.SetupURL != "" {
+		msg = strings.TrimRight(msg, ".") + ". Set it up: " + e.SetupURL
+	}
+	return msg
+}
+
+// aiKeyState: whether Pocket AI would refuse this person's background
+// requests (no Anthropic API key there), remembered a few minutes.
+type aiKeyState struct {
+	NeedsKey bool   `json:"needs_key"`
+	SetupURL string `json:"setup_url,omitempty"`
+	at       time.Time
+}
+
+const aiKeyTTL = 3 * time.Minute
+
+// aiKeyFor answers whether the person's flows that run by themselves can use
+// Ask AI: only Pocket AI asks for a key (an own OpenAI key is the person's
+// already), and only when it says so (older Pocket AI sends no setup link).
+func (s *Server) aiKeyFor(ctx context.Context, uid int64, st store.Settings) aiKeyState {
+	s.aiKeyMu.Lock()
+	if c, ok := s.aiKey[uid]; ok && time.Since(c.at) < aiKeyTTL {
+		s.aiKeyMu.Unlock()
+		return c
+	}
+	s.aiKeyMu.Unlock()
+	out := aiKeyState{at: time.Now()}
+	if cl, used, _ := s.aiFor(ctx, uid, st); cl != nil && used == "pocket" {
+		mctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		list, err := cl.Pocket.Models(mctx)
+		cancel()
+		if err != nil {
+			return out // not known: say nothing, ask again next time
+		}
+		out.NeedsKey, out.SetupURL = !list.APIKey && list.SetupURL != "", list.SetupURL
+	}
+	s.noteAIKey(uid, out)
+	return out
+}
+
+// noteAIKey remembers what a real request learned (a refusal: a key is needed).
+func (s *Server) noteAIKey(uid int64, k aiKeyState) {
+	k.at = time.Now()
+	s.aiKeyMu.Lock()
+	if s.aiKey == nil {
+		s.aiKey = map[int64]aiKeyState{}
+	}
+	s.aiKey[uid] = k
+	s.aiKeyMu.Unlock()
+}
+
+func (s *Server) forgetAIKey(uid int64) {
+	s.aiKeyMu.Lock()
+	delete(s.aiKey, uid)
+	s.aiKeyMu.Unlock()
+}
+
+// handleAIKey tells the editor whether to say that a flow running by itself
+// needs an Anthropic API key in Pocket AI for its Ask AI steps.
+func (s *Server) handleAIKey(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	uid := actorID(ctx)
+	st, _ := s.store.GetSettings(ctx, uid)
+	writeJSON(w, http.StatusOK, s.aiKeyFor(ctx, uid, st))
+}

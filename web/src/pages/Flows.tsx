@@ -8,6 +8,7 @@ import { Card, Confirm, Empty, Loading, MenuButton, PageHeader, Segmented, Switc
 import { Icon } from '../components/icons'
 import { Select } from '../components/Select'
 import { announceChange, openCreate, useCatalog, useOnChange } from '../components/Layout'
+import { keyNoteAfterSave } from '../lib/aikey'
 
 export default function Flows() {
   const { catalog } = useCatalog()
@@ -24,7 +25,7 @@ export default function Flows() {
   const list = data.filter(f => (!dq || `${f.name} ${f.description} ${f.trigger_text}`.toLowerCase().includes(dq)) && (state === 'all' || (state === 'on') === f.enabled) && (!kind || f.trigger_kind === kind))
   const toggle = async (f: Flow, on: boolean) => {
     setData(data.map(x => x.id === f.id ? { ...x, enabled: on } : x))
-    try { await api.post(`${V1}/flows/${f.id}/enabled`, { enabled: on }); announceChange() } catch (e) { toast(errMsg(e), 'err'); reload() }
+    try { await api.post(`${V1}/flows/${f.id}/enabled`, { enabled: on }); announceChange(); if (on) await keyNoteAfterSave({ ...f, enabled: on }, toast, '') } catch (e) { toast(errMsg(e), 'err'); reload() }
   }
   const run = async (f: Flow) => { try { const r = await api.post<{ id: number }>(`${V1}/flows/${f.id}/run`, {}); toast('Started', 'ok', { label: 'Follow it', run: () => navigate(`/runs/${r.id}`) }) } catch (e) { toast(errMsg(e), 'err') } }
   const dup = async (f: Flow) => { try { const c = await api.post<Flow>(`${V1}/flows/${f.id}/duplicate`); navigate(`/flows/${c.id}`) } catch (e) { toast(errMsg(e), 'err') } }

@@ -1,5 +1,5 @@
 // Run history: every run of every flow, newest first; one run with what each step did.
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, V1 } from '../lib/api'
 import type { Flow, Run } from '../lib/types'
@@ -100,7 +100,7 @@ export function RunPage() {
                 <Icon name={LOG_ICON[e.status] || 'circle'} size={18} className={e.status === 'ok' ? 'ok' : e.status === 'failed' ? 'bad' : 'muted'} />
                 <div style={{ minWidth: 0 }}>
                   <b>{e.step}. {e.name}</b> <span className="muted small">{STATUS_LABEL[e.status] || e.status}</span>
-                  {e.message && <div className="log-msg">{e.message}</div>}
+                  {e.message && <div className="log-msg">{linkify(e.message)}</div>}
                   {run.outputs[e.step_id] != null && Object.keys(run.outputs[e.step_id] as object).length > 0 && showData && <pre className="code mt">{JSON.stringify(run.outputs[e.step_id], null, 2)}</pre>}
                 </div>
                 <span className="log-ms">{e.ms >= 1000 ? `${(e.ms / 1000).toFixed(1)} s` : `${e.ms} ms`}</span>
@@ -114,4 +114,11 @@ export function RunPage() {
       </Card>
     </div>
   )
+}
+
+/** Web addresses in a log line become links (e.g. where to add an API key). */
+function linkify(text: string): ReactNode {
+  const parts = text.split(/(https?:\/\/[^\s]+)/g)
+  if (parts.length === 1) return text
+  return parts.map((p, i) => i % 2 === 1 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a> : p)
 }
