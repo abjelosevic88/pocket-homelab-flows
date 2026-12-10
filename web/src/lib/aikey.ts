@@ -7,7 +7,8 @@ import type { Flow } from './types'
 
 export interface AIKey { needs_key: boolean; setup_url?: string }
 
-export const KEY_NOTE = 'This flow runs by itself, so its AI step needs an Anthropic API key in Pocket AI.'
+export const KEY_NOTE = 'This flow runs by itself, so its AI step needs an API key (Anthropic, OpenAI or Google) in Pocket AI.'
+const KEY_TOAST = 'This flow runs by itself, so its AI step needs an AI API key in Pocket AI.'
 
 const TTL = 3 * 60_000
 let cached: { at: number; v: Promise<AIKey> } | null = null
@@ -36,5 +37,5 @@ export async function keyNoteAfterSave(f: Pick<Flow, 'enabled' | 'trigger_kind' 
   if (!f.enabled || !runsAIByItself(f)) { if (saved) toast(saved); return }
   const k = await loadAIKey()
   if (!k.needs_key) { if (saved) toast(saved); return }
-  toast(`${saved ? saved + '. ' : ''}${KEY_NOTE}`, 'ok', k.setup_url ? { label: 'Set it up →', run: () => window.open(k.setup_url, '_blank', 'noopener') } : undefined)
+  toast(`${saved ? saved + '. ' : ''}${KEY_TOAST}`, 'ok', k.setup_url ? { label: 'Set it up →', run: () => window.open(k.setup_url, '_blank', 'noopener') } : undefined)
 }

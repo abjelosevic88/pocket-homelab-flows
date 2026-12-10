@@ -194,7 +194,7 @@ func runsByItself(triggerKind string) bool { return triggerKind != store.Trigger
 func apiKeyMessage(e *core.APIKeyRequiredError) string {
 	msg := strings.TrimSpace(e.Message)
 	if msg == "" {
-		msg = "This flow runs by itself, so its AI step needs an Anthropic API key in Pocket AI."
+		msg = "This flow runs by itself, so its AI step needs an AI API key in Pocket AI."
 	}
 	if e.SetupURL != "" {
 		msg = strings.TrimRight(msg, ".") + ". Set it up: " + e.SetupURL
