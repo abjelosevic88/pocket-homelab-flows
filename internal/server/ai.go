@@ -202,6 +202,23 @@ func apiKeyMessage(e *core.APIKeyRequiredError) string {
 	return msg
 }
 
+// pocketAITooOldMessage: Ask AI in a flow that runs by itself is marked as
+// background work, which Pocket AI understands from 0.155.0. An older Pocket
+// AI turns down the unknown field with its generic "at most 300,000 bytes"
+// answer (GitHub issue #2), so the run log says what is really wrong.
+const pocketAITooOldMessage = "This flow runs by itself (an event, a schedule or a webhook), and its Ask AI step needs Pocket AI 0.155.0 or newer for that. Update Pocket AI (Pocket Core → Apps → Pocket AI), then run the flow again. Run now works with any version."
+
+// pocketAITooOld: Pocket AI refused a background request as unreadable
+// because it predates the background field (before 0.155.0 it reads
+// requests strictly and calls every unreadable one too long).
+func pocketAITooOld(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "HTTP 400") && (strings.Contains(msg, "300,000 bytes") || strings.Contains(msg, `unknown field "background"`))
+}
+
 // aiKeyState: whether Pocket AI would refuse this person's background
 // requests (no Anthropic API key there), remembered a few minutes.
 type aiKeyState struct {

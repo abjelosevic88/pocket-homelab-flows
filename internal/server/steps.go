@@ -202,13 +202,17 @@ func (s *Server) stepAI(ctx context.Context, r *store.Run, cfg map[string]string
 		}
 		cl.Pocket = cl.Pocket.WithModel(m)
 	}
-	if runsByItself(r.TriggerKind) {
-		cl.Pocket = cl.Pocket.Background() // nil stays nil (own OpenAI key)
+	background := runsByItself(r.TriggerKind) && used == "pocket"
+	if background {
+		cl.Pocket = cl.Pocket.Background()
 	}
 	text, model, err := cl.CompleteModel(ctx, flowAIVoice, prompt, jsonMode)
 	if ke, ok := core.IsAPIKeyRequired(err); ok {
 		s.noteAIKey(r.UserID, aiKeyState{NeedsKey: true, SetupURL: ke.SetupURL})
 		return nil, "", permanent("%s", apiKeyMessage(ke))
+	}
+	if background && pocketAITooOld(err) {
+		return nil, "", permanent("%s", pocketAITooOldMessage)
 	}
 	if err != nil {
 		return nil, "", &stepErr{msg: err.Error(), retry: true}

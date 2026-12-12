@@ -23,6 +23,7 @@ type fakePocket struct {
 	models     []string
 	background []bool
 	noKey      bool // the person has no Anthropic API key in Pocket AI
+	old        bool // Pocket AI before 0.155.0: no background field
 }
 
 const fakeSetupURL = "https://ai.example/settings/app-defaults#api-key"
@@ -55,12 +56,22 @@ func newFakePocket(t *testing.T) (*fakePocket, *httptest.Server) {
 			json.NewEncoder(w).Encode(map[string]any{"api_key": hasKey, "setup_url": fakeSetupURL, "default_model": "sonnet", "default_name": "Sonnet", "models": []map[string]string{
 				{"id": "sonnet", "name": "Sonnet"}, {"id": "codex/gpt-5.5", "name": "Codex · GPT-5.5"}, {"id": "opencode/kimi-k2", "name": "OpenCode · Kimi K2"}}})
 		case "/api/v1/inference":
+			var raw map[string]any
+			json.NewDecoder(r.Body).Decode(&raw)
 			var in struct {
 				Model      string `json:"model"`
 				Background bool   `json:"background"`
 			}
-			json.NewDecoder(r.Body).Decode(&in)
+			b, _ := json.Marshal(raw)
+			json.Unmarshal(b, &in)
 			f.mu.Lock()
+			if _, has := raw["background"]; has && f.old { // strict decoder, generic answer (issue #2)
+				f.mu.Unlock()
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]any{"error": "provide a prompt and system instructions totaling at most 300,000 bytes"})
+				return
+			}
 			f.models = append(f.models, in.Model)
 			f.background = append(f.background, in.Background)
 			refuse := in.Background && f.noKey
@@ -260,5 +271,33 @@ func TestAskAIAPIKeyRequired(t *testing.T) {
 	a.ok(a.alice, "PUT", "/api/v1/settings", map[string]any{"ai_provider": "auto"})
 	if k := a.ok(a.alice, "GET", "/api/v1/ai/key", nil); k["needs_key"] != false {
 		t.Fatalf("ai key with a key: %v", k)
+	}
+}
+
+// Pocket AI before 0.155.0 does not know the background field and answers
+// "at most 300,000 bytes" (GitHub issue #2): the step fails at once and
+// says to update Pocket AI; Run now still works.
+func TestAskAIPocketAITooOld(t *testing.T) {
+	fake, a := newPocketApp(t)
+	fake.mu.Lock()
+	fake.old = true
+	fake.mu.Unlock()
+	f := a.ok(a.alice, "POST", "/api/v1/flows", map[string]any{"name": "Hook AI", "trigger_kind": "webhook", "steps": []map[string]any{
+		{"id": "ask", "kind": "ai", "config": map[string]string{"prompt": "Sum up {{text}}", "json": "true"}},
+	}})
+	m := a.expect(202, "", "POST", strings.TrimPrefix(f["hook_url"].(string), "http://flows.test"), map[string]any{})
+	r := a.waitRun(a.alice, int64(numOf(m, "run_id")))
+	if r["status"] != "failed" || numOf(r, "attempt") != 0 {
+		t.Fatalf("old Pocket AI run: %v attempt %v (%v)", r["status"], r["attempt"], r["log"])
+	}
+	if e := fmt.Sprint(r["error"]); !strings.Contains(e, "Pocket AI 0.155.0 or newer") || strings.Contains(e, "300,000") {
+		t.Fatalf("run error: %v", e)
+	}
+	run := a.expect(202, a.alice, "POST", fmt.Sprintf("/api/v1/flows/%d/run", int64(numOf(f, "id"))), map[string]any{"input": map[string]any{"text": "hi"}})
+	if r := a.waitRun(a.alice, int64(numOf(run, "id"))); r["status"] != "ok" {
+		t.Fatalf("manual run %v: %v", r["status"], r["error"])
+	}
+	if pocketAITooOld(fmt.Errorf("Pocket AI HTTP 502: Pocket AI could not generate an answer")) {
+		t.Fatal("a real failure taken for an old Pocket AI")
 	}
 }
